@@ -1,0 +1,16 @@
+const fs=require('fs'),assert=require('assert'),vm=require('vm');
+const root=require('path').resolve(__dirname,'..');
+require('./core.js');const {generateDemo}=require('./synthetic-data.cjs'),{normalize,ranking,heatColor}=WheatCore;
+const demo=generateDemo();assert(demo.synthetic);assert.equal(demo.rows.length,576);assert.equal(new Set(demo.rows.map(r=>r.location)).size,3);assert.equal(new Set(demo.rows.map(r=>r.trial)).size,6);
+assert(demo.rows.every(r=>r.genotype.startsWith('DEMO_LINE_')||r.genotype.includes('_DEMO_CHECK_')));
+assert.equal(new Set(demo.rows.map(r=>JSON.stringify([r.location,r.trial,r.row,r.col]))).size,demo.rows.length);
+const matrix=[['Entity name','Location','FEID','Plot name','Name','Block','Row','Column','FEID','DISC','YIELD.KG','DEH','VIG','EMPTY.TRAIT'],...demo.rows.map(r=>[r.trial,r.location,r.id,r.plot,r.genotype,r.block,r.row,r.col,r.id,r.lost?1:null,r.values['YIELD.KG'],r.values.DEH,r.values.VIG,null])];
+const imported=normalize(matrix);assert.equal(imported.rows.length,576);assert(imported.traits.includes('EMPTY.TRAIT'));assert.equal(imported.rows.filter(r=>r.lost).length,demo.rows.filter(r=>r.lost).length);
+assert.throws(()=>normalize([matrix[0],matrix[1],matrix[1]]),/Duplicate coordinates/);assert.throws(()=>normalize([['Name'],['X']]),/Missing required/);
+const coreFixture=normalize([['Trial','Location','Genotype','Row','Column','Lost','YIELD.KG'],['A','S','TBIO_DEMO',1,1,0,100],['A','S','DEMO_LINE',1,2,0,120],['A','S','DEMO_LINE',1,3,1,999],['B','S','TBIO_DEMO',2,1,0,200],['B','S','DEMO_LINE',2,2,0,220]]);
+const line=ranking(coreFixture.rows,'YIELD.KG').find(g=>g.genotype==='DEMO_LINE');assert(Math.abs(line.gain-.15)<1e-9);assert.equal(line.n,2);assert.equal(line.value,170);assert(Math.abs(line.spread-5)<1e-9);
+assert.equal(heatColor(0,0,100),'rgb(215,48,39)');assert.equal(heatColor(0,0,100,true),'rgb(0,117,62)');assert.equal(heatColor(null,0,100),'#e9eef0');
+const html=fs.readFileSync(root+'/index.html','utf8');assert(html.includes('<html lang="en">'));assert(!/<script[^>]*\bsrc=/.test(html));assert(html.includes('data:font/ttf;base64,'));new vm.Script(fs.readFileSync(__dirname+'/compiled.js','utf8'));
+const match=html.match(/window\.INITIAL_DATA=([\s\S]*?);window\.GDM_LOGO=/);assert(match);assert.deepEqual(JSON.parse(match[1]),demo);
+const source=fs.readFileSync(__dirname+'/app.jsx','utf8');assert(source.includes('<header className="topbar"><div className="crumb"><strong>HeatMap Wheat</strong></div></header>'));assert(!/pt-BR|aria-label="Ensaio"|Experimentação|Pesquisa|Parcela|Genótipo|Média/.test(source));assert(source.includes('Trial: {tip.r.trial}'));
+console.log('PASS: synthetic data, template import, duplicate coordinates, empty traits, lost plots, relative performance, color inversion, English UI, simplified header and standalone bundle.');

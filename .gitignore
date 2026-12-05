@@ -1,0 +1,18 @@
+# Do not commit imported field trial data or local workbooks.
+*.xlsx
+*.xls
+*.csv
+*.pbix
+*.pbip
+*.zip
+!examples/synthetic-wheat-demo.xlsx
+!examples/synthetic-wheat-demo.csv
+outputs/
+work/
+node_modules/
+app/compiled.js
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db

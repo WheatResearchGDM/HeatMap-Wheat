@@ -1,0 +1,11 @@
+const fs=require('fs'),path=require('path');
+const Babel=require('./vendor/babel.js');
+const root=path.resolve(__dirname,'..');
+const initial=require('./synthetic-data.cjs').generateDemo();
+const transformed=Babel.transform(fs.readFileSync(path.join(__dirname,'app.jsx'),'utf8'),{presets:['react'],comments:false,compact:true}).code;
+const escape=s=>s.replace(/<\/script/gi,'<\\/script');
+const script=s=>'<script>'+escape(s)+'</script>';
+const vendor=n=>fs.readFileSync(path.join(__dirname,'vendor',n),'utf8');
+const logo='data:image/svg+xml;base64,'+fs.readFileSync(path.join(__dirname,'vendor/gdm.svg')).toString('base64');
+const html='<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="Explore wheat field trials plot by plot, compare breeding lines and highlight check varieties."><title>HeatMap Wheat</title><style>'+vendor('font-embedded.css')+fs.readFileSync(path.join(__dirname,'styles.css'),'utf8')+'</style></head><body><div id="root"></div><noscript>Enable JavaScript to use HeatMap Wheat.</noscript>'+script(vendor('react.js'))+script(vendor('react-dom.js'))+script(vendor('xlsx.js'))+script('window.INITIAL_DATA='+JSON.stringify(initial).replace(/</g,'\\u003c')+';window.GDM_LOGO='+JSON.stringify(logo)+';')+script(fs.readFileSync(path.join(__dirname,'core.js'),'utf8'))+script(transformed)+'</body></html>';
+const output=path.join(root,'outputs/HeatMap-Wheat-GDM.html');fs.mkdirSync(path.dirname(output),{recursive:true});fs.writeFileSync(output,html);fs.writeFileSync(path.join(root,'index.html'),html);fs.writeFileSync(path.join(__dirname,'compiled.js'),transformed);console.log('Built:',output,'·',(Buffer.byteLength(html)/1024/1024).toFixed(2),'MB · synthetic demo only');

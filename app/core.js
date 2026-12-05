@@ -1,0 +1,60 @@
+(function(global){
+const ID_FIELDS=new Set(['Trial','Location','ID','Observation id','Type','FEID','Plot','GID','Genotype','Entry code','Block','Row','Column','Lost']);
+const REQUIRED=['Trial','Location','Genotype','Row','Column'];
+const isCheck=g=>/TBIO|BIOTRIGO/i.test(String(g));
+function numeric(value){
+ if(value==null||String(value).trim()==='')return null;
+ if(typeof value==='number')return Number.isFinite(value)?value:null;
+ let s=String(value).trim();if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');
+ const n=Number(s);return Number.isFinite(n)?n:null;
+}
+function normalize(matrix){
+ const first=matrix.findIndex(r=>r.some(v=>String(v??'').trim()));if(first<0)throw Error('The worksheet is empty.');
+ const aliases={'entity name':'Trial','name':'Genotype','plot name':'Plot','disc':'Lost','disc (lost)':'Lost'};
+ const rawHeaders=matrix[first].map(v=>String(v??'').trim());
+ const headers=rawHeaders.map(h=>aliases[h.toLowerCase()]||[...ID_FIELDS].find(id=>id.toLowerCase()===h.toLowerCase())||h);
+ const headerCounts=new Map();headers.filter(Boolean).forEach(h=>headerCounts.set(h,(headerCounts.get(h)||0)+1));
+ const duplicates=[...headerCounts].filter(([h,n])=>n>1&&h!=='FEID').map(([h])=>h);
+ if(duplicates.length)throw Error('Duplicate worksheet headers: '+duplicates.join(', ')+'.');
+ const missing=REQUIRED.filter(h=>!headers.includes(h));if(missing.length)throw Error('Missing required columns: '+missing.join(', ')+'.');
+ const discIndex=rawHeaders.findIndex(h=>/^disc(?:\s*\(lost\))?$/i.test(h));
+ const candidates=(discIndex>=0?headers.slice(discIndex+1):headers).filter(h=>h&&!ID_FIELDS.has(h));
+ const traits=discIndex>=0?candidates:candidates.filter(h=>matrix.slice(first+1).some(r=>numeric(r[headers.indexOf(h)])!==null));
+ if(!traits.length)throw Error(discIndex>=0?'There are no trait columns after DISC (Lost).':'There are no numeric trait observations in this worksheet.');
+ const rows=[],warnings=[],seen=new Set();let rejected=0,invalid=0;
+ for(let i=first+1;i<matrix.length;i++){
+ const raw=matrix[i];if(!raw.some(v=>String(v??'').trim()))continue;
+ const o=Object.fromEntries(headers.map((h,j)=>[h,raw[j]]));
+ const row=numeric(o.Row),col=numeric(o.Column);
+ if(!String(o.Trial??'').trim()||!String(o.Location??'').trim()||!String(o.Genotype??'').trim()||row===null||col===null||!Number.isInteger(row)||!Number.isInteger(col)){rejected++;continue;}
+ const location=String(o.Location).trim(),trial=String(o.Trial).trim();const key=JSON.stringify([location,trial,row,col]);
+ if(seen.has(key))throw Error('Duplicate coordinates within the same trial: '+location+' / '+trial+' / Row '+row+' / Column '+col+'. Correct the source data to avoid overlapping plots.');seen.add(key);
+ const values=Object.fromEntries(traits.map(t=>{const v=numeric(o[t]);if(v===null&&String(o[t]??'').trim())invalid++;return [t,v]}));
+ rows.push({id:i,location,trial,row,col,genotype:String(o.Genotype).trim(),plot:String(o.Plot??''),block:String(o.Block??''),gid:String(o.GID??''),lost:['1','true','sim','yes'].includes(String(o.Lost??'').trim().toLowerCase()),values});
+ }
+ if(!rows.length)throw Error('No plots have valid identifiers and integer field coordinates.');
+ if(rejected)warnings.push(rejected+' rows without valid identifiers or field coordinates were skipped.');
+ if(invalid)warnings.push(invalid+' non-numeric trait values were treated as missing.');
+ return {rows,traits,warnings};
+}
+const mean=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
+function ranking(rows,trait,reference='all'){
+ const usable=rows.filter(r=>!r.lost&&r.values[trait]!==null),envs=new Map();
+ usable.forEach(r=>{const k=JSON.stringify([r.location,r.trial]);if(!envs.has(k))envs.set(k,[]);envs.get(k).push(r)});
+ const genos=new Map();
+ envs.forEach(rs=>{const refs=rs.filter(r=>reference==='all'?isCheck(r.genotype):r.genotype===reference);const baseline=mean(refs.map(r=>r.values[trait]));
+ const groups=new Map();rs.forEach(r=>{if(!groups.has(r.genotype))groups.set(r.genotype,[]);groups.get(r.genotype).push(r.values[trait])});
+ groups.forEach((vs,g)=>{if(!genos.has(g))genos.set(g,{genotype:g,check:isCheck(g),values:[],ratios:[],n:0});const item=genos.get(g);item.values.push(mean(vs));item.n+=vs.length;if(baseline!==null&&baseline!==0)item.ratios.push(mean(vs)/baseline)});
+ });
+ return [...genos.values()].map(g=>({...g,value:mean(g.values),gain:g.ratios.length?mean(g.ratios)-1:null,coverage:g.ratios.length,environments:g.values.length,spread:g.ratios.length>1?Math.sqrt(mean(g.ratios.map(x=>(x-mean(g.ratios))**2)))*100:null})).sort((a,b)=>(b.gain??-Infinity)-(a.gain??-Infinity)||b.value-a.value);
+}
+function heatColor(value,lo,hi,inverted=false){
+ if(value===null||!Number.isFinite(value))return '#e9eef0';
+ let t=hi===lo?.5:Math.max(0,Math.min(1,(value-lo)/(hi-lo)));
+ if(inverted)t=1-t;
+ const stops=[[215,48,39],[253,174,97],[255,224,102],[116,196,118],[0,117,62]];
+ const scaled=t*(stops.length-1),i=Math.min(stops.length-2,Math.floor(scaled)),f=scaled-i;
+ return 'rgb('+stops[i].map((n,j)=>Math.round(n+(stops[i+1][j]-n)*f)).join(',')+')';
+}
+global.WheatCore={normalize,numeric,isCheck,ranking,mean,heatColor};
+})(typeof window==='undefined'?globalThis:window);
