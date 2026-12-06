@@ -18,6 +18,7 @@ You may also serve this repository as a static website. Uploading code to GitHub
 - Zoom from 100% to 600%, type a percentage, or adjust it in 10-point steps.
 - Use **Check on map** to highlight all checks, one check, or none. The options reflect the plotted site and trial. This does not filter plots or change the ranking reference. Check genotypes are identified by names containing `TBIO` or `BIOTRIGO`.
 - Inspect genotype, trial name, field coordinates and plot observations.
+- With one trial selected, **Spatial trend** shows a descriptive fit of the selected trait to row and column jointly. Slopes use raw source units per coordinate step. The panel excludes lost and missing values, needs at least six valid plots, and does not adjust for genotypes, blocks or spatial dependence. R² describes the fitted linear plane, not a significance test or evidence against localized patterns.
 - Compare breeding lines against check means or an individual check variety.
 - Explore relative performance and observed variability across trial environments.
 - Export genotype rankings as an Excel workbook.

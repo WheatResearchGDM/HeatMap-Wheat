@@ -56,5 +56,29 @@ function heatColor(value,lo,hi,inverted=false){
  const scaled=t*(stops.length-1),i=Math.min(stops.length-2,Math.floor(scaled)),f=scaled-i;
  return 'rgb('+stops[i].map((n,j)=>Math.round(n+(stops[i+1][j]-n)*f)).join(',')+')';
 }
-global.WheatCore={normalize,numeric,isCheck,ranking,mean,heatColor};
+// Descriptive first-order plane, not a spatial error model.
+function spatialTrend(rows,trait){
+ const points=rows.filter(r=>!r.lost&&Number.isFinite(r.row)&&Number.isFinite(r.col)&&Number.isFinite(r.values?.[trait]));
+ const n=points.length;
+ if(n<6)return {n,reason:'few'};
+ const avg=(get)=>points.reduce((s,r)=>s+get(r)/n,0);
+ const rowMean=avg(r=>r.row),colMean=avg(r=>r.col),valueMean=avg(r=>r.values[trait]);
+ let rr=0,cc=0,rc=0,ry=0,cy=0,yy=0;
+ for(const p of points){
+  const r=p.row-rowMean,c=p.col-colMean,y=p.values[trait]-valueMean;
+  rr+=r*r;cc+=c*c;rc+=r*c;ry+=r*y;cy+=c*y;yy+=y*y;
+ }
+ if(!Number.isFinite(yy)||!Number.isFinite(rr)||!Number.isFinite(cc))return {n,reason:'numeric'};
+ if(points.every(p=>p.values[trait]===points[0].values[trait]))return {n,reason:'flat'};
+ const sr=Math.sqrt(rr),sc=Math.sqrt(cc);
+ if(!sr||!sc)return {n,reason:'geometry'};
+ const rho=rc/sr/sc,det=1-rho*rho;
+ if(!(det>1e-10))return {n,reason:'geometry'};
+ const ur=ry/sr,uc=cy/sc;
+ const rowSlope=(ur-rho*uc)/det/sr,colSlope=(uc-rho*ur)/det/sc;
+ const r2=(rowSlope*ry+colSlope*cy)/yy;
+ if(![rowSlope,colSlope,r2].every(Number.isFinite))return {n,reason:'numeric'};
+ return {n,rowSlope,colSlope,r2:Math.max(0,Math.min(1,r2))};
+}
+global.WheatCore={normalize,numeric,isCheck,ranking,mean,heatColor,spatialTrend};
 })(typeof window==='undefined'?globalThis:window);
