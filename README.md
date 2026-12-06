@@ -16,7 +16,7 @@ You may also serve this repository as a static website. Uploading code to GitHub
 - Row numbers increase from bottom to top by default; use **Flip row direction** when needed.
 - Strong red–yellow–green colors show poor-to-good performance. **Lower values are better** reverses the color mapping for the selected trait.
 - Zoom from 100% to 600%, type a percentage, or adjust it in 10-point steps.
-- Highlight checks identified by genotype names containing `TBIO` or `BIOTRIGO`.
+- Use **Check on map** to highlight all checks, one check, or none. The options reflect the plotted site and trial. This does not filter plots or change the ranking reference. Check genotypes are identified by names containing `TBIO` or `BIOTRIGO`.
 - Inspect genotype, trial name, field coordinates and plot observations.
 - Compare breeding lines against check means or an individual check variety.
 - Explore relative performance and observed variability across trial environments.
