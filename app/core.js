@@ -108,5 +108,38 @@ function blockOutlines(rows){
  }
  return {edges:merged,hasBlocks,overlap};
 }
-global.WheatCore={normalize,numeric,isCheck,ranking,mean,heatColor,spatialTrend,blockOutlines};
+function blockComparisonIndex(rows,trait){
+ const blocks=new Map(),blockKey=p=>JSON.stringify([p.location,p.trial,String(p.block??'').trim()]);
+ const genotypeKey=p=>String(p.gid??'').trim()?'gid:'+String(p.gid).trim():'name:'+p.genotype;
+ for(const p of rows){
+  if(!String(p.block??'').trim())continue;
+  const scope=blockKey(p),g=genotypeKey(p);
+  if(!blocks.has(scope))blocks.set(scope,new Map());
+  const map=blocks.get(scope);
+  if(!map.has(g))map.set(g,{name:p.genotype,sum:0,n:0,check:false});
+  const cell=map.get(g);cell.check ||= isCheck(p.genotype);
+  const value=p.values?.[trait];
+  if(!p.lost&&Number.isFinite(value)){cell.sum+=value;cell.n++}
+ }
+ const checks=new Map([...blocks].map(([k,m])=>[k,[...m].filter(([,v])=>v.check).sort((a,b)=>a[1].name.localeCompare(b[1].name))]));
+ return p=>{
+  if(!p||!String(p.block??'').trim())return {reason:'block',items:[]};
+  const key=blockKey(p),refs=checks.get(key)??[],target=blocks.get(key)?.get(genotypeKey(p));
+  if(!refs.length)return {reason:'checks',items:[]};
+  const avg=target?.n?target.sum/target.n:null;
+  return {n:target?.n??0,items:refs.map(([id,c])=>{
+   const divisor=c.n?c.sum/c.n:null;
+   const value=avg!==null&&divisor!==null&&divisor!==0?avg/divisor:null;
+   return {id,name:c.name,ratio:Number.isFinite(value)?value:null};
+  })};
+ };
+}
+const searchKey=value=>String(value??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+function findGenotype(rows,query){
+ const q=searchKey(query);
+ if(!q)return [];
+ const exact=rows.filter(p=>searchKey(p.genotype)===q);
+ return (exact.length?exact:rows.filter(p=>searchKey(p.genotype).includes(q))).slice().sort((a,b)=>a.row-b.row||a.col-b.col);
+}
+global.WheatCore={normalize,numeric,isCheck,ranking,mean,heatColor,spatialTrend,blockOutlines,blockComparisonIndex,findGenotype};
 })(typeof window==='undefined'?globalThis:window);

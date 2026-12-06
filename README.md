@@ -21,6 +21,8 @@ You may also serve this repository as a static website. Uploading code to GitHub
 - **Show block boundaries** traces the perimeter of blocks using the imported Block field. Touching blocks share a dashed boundary. Blank Block values are not assigned to a block. Hiding lost plots does not change known block boundaries. Select one trial if field coordinates overlap.
 - With one trial selected, **Spatial trend** shows a descriptive fit of the selected trait to row and column jointly. Slopes use raw source units per coordinate step. The panel explains the direction as drawn; flipping the map changes the direction text, not the coefficients. The panel excludes lost and missing values, needs at least six valid plots, and does not adjust for genotypes, blocks or spatial dependence. R² describes the fitted linear plane, not a significance test or evidence against localized patterns.
 - Compare breeding lines against check means or an individual check variety.
+- Plot details and the hover tooltip compare the selected genotype's mean with each check's mean within that exact site, trial and block. One line is shown per check genotype; 100% equals its mean. Lost and missing plots are excluded, and an unavailable or zero check mean is shown as a dash. This is separate from the trial-wide ranking.
+- Select one trial and use **Find genotype** to highlight matching visible plots and jump to them. An exact name takes precedence over a partial match.
 - Explore relative performance and observed variability across trial environments.
 - Export genotype rankings as an Excel workbook.
 
