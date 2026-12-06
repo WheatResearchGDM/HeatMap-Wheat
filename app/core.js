@@ -80,5 +80,33 @@ function spatialTrend(rows,trait){
  if(![rowSlope,colSlope,r2].every(Number.isFinite))return {n,reason:'numeric'};
  return {n,rowSlope,colSlope,r2:Math.max(0,Math.min(1,r2))};
 }
-global.WheatCore={normalize,numeric,isCheck,ranking,mean,heatColor,spatialTrend};
+function blockOutlines(rows){
+ const coords=new Map(),edges=new Map();
+ const key=(r,c)=>r+':'+c;
+ let hasBlocks=false,overlap=false;
+ for(const p of rows){
+  const b=String(p.block??'').trim(),k=key(p.row,p.col);
+  hasBlocks ||= Boolean(b);
+  if(coords.has(k))overlap=true;
+  coords.set(k,b?JSON.stringify([p.location,p.trial,b]):null);
+ }
+ if(!hasBlocks||overlap)return {edges:[],hasBlocks,overlap};
+ const edge=(axis,line,start)=>edges.set(axis+':'+line+':'+start,{axis,line,start,end:start+1});
+ for(const {row:r,col:c} of rows){
+  const b=coords.get(key(r,c));
+  if(!b)continue;
+  if(coords.get(key(r-1,c))!==b)edge('h',r,c);
+  if(coords.get(key(r+1,c))!==b)edge('h',r+1,c);
+  if(coords.get(key(r,c-1))!==b)edge('v',c,r);
+  if(coords.get(key(r,c+1))!==b)edge('v',c+1,r);
+ }
+ const merged=[];
+ for(const e of [...edges.values()].sort((a,b)=>a.axis.localeCompare(b.axis)||a.line-b.line||a.start-b.start)){
+  const last=merged.at(-1);
+  if(last&&last.axis===e.axis&&last.line===e.line&&last.end===e.start)last.end=e.end;
+  else merged.push(e);
+ }
+ return {edges:merged,hasBlocks,overlap};
+}
+global.WheatCore={normalize,numeric,isCheck,ranking,mean,heatColor,spatialTrend,blockOutlines};
 })(typeof window==='undefined'?globalThis:window);

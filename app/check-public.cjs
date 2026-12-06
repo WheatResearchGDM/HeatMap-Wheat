@@ -1,6 +1,6 @@
 const fs=require('fs'),assert=require('assert'),vm=require('vm');
 const root=require('path').resolve(__dirname,'..');
-require('./core.js');const {generateDemo}=require('./synthetic-data.cjs'),{normalize,ranking,heatColor,spatialTrend}=WheatCore;
+require('./core.js');const {generateDemo}=require('./synthetic-data.cjs'),{normalize,ranking,heatColor,spatialTrend,blockOutlines}=WheatCore;
 const demo=generateDemo();assert(demo.synthetic);assert.equal(demo.rows.length,576);assert.equal(new Set(demo.rows.map(r=>r.location)).size,3);assert.equal(new Set(demo.rows.map(r=>r.trial)).size,6);
 assert(demo.rows.every(r=>r.genotype.startsWith('DEMO_LINE_')||r.genotype.includes('_DEMO_CHECK_')));
 assert.equal(new Set(demo.rows.map(r=>JSON.stringify([r.location,r.trial,r.row,r.col]))).size,demo.rows.length);
@@ -20,6 +20,16 @@ assert.equal(spatialTrend(trendRows.map(p=>({...p,values:{Y:7}})),'Y').reason,'f
 assert.equal(spatialTrend(trendRows.map(p=>({...p,col:p.row})),'Y').reason,'geometry');
 const noLinear=spatialTrend(trendRows.map(p=>({...p,values:{Y:(p.row-2)**2}})),'Y');
 assert(Math.abs(noLinear.r2)<1e-10);
+const blockFixture=[['A',1,1],['A',1,2],['A',2,1],['B',2,2],['B',3,2],['',3,1]].map(([block,row,col])=>({location:'S',trial:'T',block,row,col,lost:row===1&&col===2}));
+const boundaries=blockOutlines(blockFixture);
+const edgeAt=(axis,line,at)=>boundaries.edges.filter(e=>e.axis===axis&&e.line===line&&e.start<=at&&e.end>at).length;
+assert.equal(edgeAt('v',2,1.5),0);
+assert.equal(edgeAt('v',2,2.5),1);
+assert.equal(edgeAt('h',2,2.5),1);
+assert.equal(edgeAt('v',1,3.5),0);
+assert.equal(blockOutlines([{...blockFixture[0]},{...blockFixture[0],trial:'T2'}]).overlap,true);
+assert.equal(blockOutlines([{...blockFixture[0],block:''}]).hasBlocks,false);
+assert.equal(blockOutlines([{...blockFixture[0],col:1},{...blockFixture[0],col:2,trial:'T2'}]).edges.filter(e=>e.axis==='v'&&e.line===2).length,1);
 const html=fs.readFileSync(root+'/index.html','utf8');assert(html.includes('<html lang="en">'));assert(!/<script[^>]*\bsrc=/.test(html));assert(html.includes('data:font/ttf;base64,'));new vm.Script(fs.readFileSync(__dirname+'/compiled.js','utf8'));
 const match=html.match(/window\.INITIAL_DATA=([\s\S]*?);window\.GDM_LOGO=/);assert(match);assert.deepEqual(JSON.parse(match[1]),demo);
 const source=fs.readFileSync(__dirname+'/app.jsx','utf8');assert(source.includes('<header className="topbar"><div className="crumb"><strong>HeatMap Wheat</strong></div></header>'));assert(!/pt-BR|aria-label="Ensaio"|Experimentação|Pesquisa|Parcela|Genótipo|Média/.test(source));assert(source.includes('Trial: {tip.r.trial}'));

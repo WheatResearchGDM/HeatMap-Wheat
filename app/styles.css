@@ -7,3 +7,5 @@
 
 .tooltip-trial{overflow-wrap:anywhere;margin:3px 0}
 .spatial-trend{margin-top:18px}.spatial-trend-values{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px;margin:0;padding:0 22px 10px}.spatial-trend-values>div{border:1px solid #e7edef;border-radius:8px;padding:12px;min-width:0}.spatial-trend-values dt{font-size:12px;font-weight:650;color:#49606b}.spatial-trend-values dd{margin:4px 0;color:#082d42;font-size:21px;font-weight:700;font-variant-numeric:tabular-nums}.spatial-trend-values small{color:#49606b}.spatial-trend-note{margin:0;padding:7px 22px 16px}
+
+.block-key{display:inline-block;border-top:2px dashed #082d42;width:18px;margin-left:8px;flex:none}.map-bottom .legend{flex-wrap:wrap}
